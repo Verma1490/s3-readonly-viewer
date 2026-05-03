@@ -30,7 +30,7 @@ This tool is built for **safe inspection** — auditors, data analysts, and deve
 ## Getting started
 
 ```bash
-git clone https://github.com/your-username/s3-browser.git
+git clone https://github.com/Verma1490/s3-browser.git
 cd s3-browser
 npm install
 npm run dev
