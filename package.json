@@ -1,0 +1,29 @@
+{
+  "name": "s3-browser",
+  "private": true,
+  "version": "2.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently -n client,server -c blue,green \"vite\" \"node server/index.js\"",
+    "server": "node server/index.js",
+    "build": "vite build",
+    "start": "node server/index.js",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3",
+    "bcryptjs": "^2",
+    "dotenv": "^16",
+    "express": "^4",
+    "jsonwebtoken": "^9",
+    "react": "^18",
+    "react-dom": "^18"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4",
+    "@vitejs/plugin-react": "^4",
+    "concurrently": "^9",
+    "tailwindcss": "^4",
+    "vite": "^6"
+  }
+}

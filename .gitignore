@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+dist-ssr/
+
+# Local environment files (auto-generated on first run — contains encryption keys)
+.env
+.env.local
+.env.*.local
+
+# Database (auto-created on first run)
+data/
+
+# Editor / OS
+.DS_Store
+Thumbs.db
+*.local
+
+# Claude Code local settings (not secrets, but machine-specific)
+.claude/
