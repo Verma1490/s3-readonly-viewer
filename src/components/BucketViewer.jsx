@@ -14,21 +14,6 @@ export default function BucketViewer({ connection, onSelectBucket }) {
       return
     }
 
-    // If the user pre-configured bucket names, use them directly.
-    // AWS S3 blocks ListBuckets from browsers (no CORS on service-level endpoints),
-    // so this is the required path for AWS.
-    if (connection.buckets?.trim()) {
-      const list = connection.buckets
-        .split(',')
-        .map(b => b.trim())
-        .filter(Boolean)
-        .map(name => ({ Name: name, CreationDate: null }))
-      setBuckets(list)
-      setError(null)
-      setLoading(false)
-      return
-    }
-
     let cancelled = false
     setLoading(true)
     setError(null)
@@ -40,7 +25,7 @@ export default function BucketViewer({ connection, onSelectBucket }) {
       .finally(() => { if (!cancelled) setLoading(false) })
 
     return () => { cancelled = true }
-  }, [connection?.id, connection?.buckets, retryCount])
+  }, [connection?.id, retryCount])
 
   if (!connection) {
     return (
@@ -95,58 +80,33 @@ function LoadingState() {
 }
 
 function ErrorState({ error, onRetry }) {
-  const isAwsCors = error === 'AWS_CORS'
-
   return (
-    <div className={`border rounded-xl p-5 max-w-lg ${isAwsCors ? 'bg-amber-50 border-amber-200' : 'bg-red-50 border-red-200'}`}>
+    <div className="border rounded-xl p-5 max-w-lg bg-red-50 border-red-200">
       <div className="flex items-start gap-3">
-        <span className="text-lg flex-shrink-0">{isAwsCors ? '⚠' : '⚠'}</span>
+        <span className="text-lg flex-shrink-0">⚠</span>
         <div className="flex-1">
           <div className="flex items-center justify-between gap-4">
-            <p className={`font-medium text-sm ${isAwsCors ? 'text-amber-800' : 'text-red-700'}`}>
-              {isAwsCors ? 'AWS S3 blocks bucket listing from browsers' : 'Failed to load buckets'}
-            </p>
-            {!isAwsCors && (
-              <button
-                onClick={onRetry}
-                className="flex-shrink-0 text-xs text-red-600 border border-red-300 hover:bg-red-100 rounded px-2 py-1 transition-colors"
-              >
-                Retry
-              </button>
-            )}
+            <p className="font-medium text-sm text-red-700">Failed to load buckets</p>
+            <button
+              onClick={onRetry}
+              className="flex-shrink-0 text-xs text-red-600 border border-red-300 hover:bg-red-100 rounded px-2 py-1 transition-colors"
+            >
+              Retry
+            </button>
           </div>
 
-          {isAwsCors ? (
-            <div className="mt-2 space-y-2">
-              <p className="text-amber-700 text-sm">
-                AWS does not allow browsers to call the <code className="font-mono text-xs bg-amber-100 px-1 rounded">ListBuckets</code> API directly — it's a service-level endpoint with no CORS support. This is an AWS limitation, not a credentials issue.
-              </p>
-              <p className="text-amber-700 text-sm font-medium">Fix: edit this connection and add your bucket names.</p>
-              <ol className="text-xs text-amber-700 space-y-1 list-decimal list-inside">
-                <li>Click the <span className="font-mono">✏</span> pencil icon next to this connection in the sidebar</li>
-                <li>Fill in the <strong>Bucket Names</strong> field (comma-separated)</li>
-                <li>Save — the app will show those buckets without calling ListBuckets</li>
-              </ol>
-              <p className="text-xs text-amber-600 mt-1">
-                Once inside a bucket, all object operations (list, download, preview) use bucket-level APIs that do support CORS — those will work after you configure CORS on each bucket.
-              </p>
-            </div>
-          ) : (
-            <>
-              <p className="text-red-600 text-sm mt-1">{error}</p>
-              <details className="mt-3">
-                <summary className="text-xs text-red-500 cursor-pointer select-none hover:text-red-700">
-                  Troubleshooting tips
-                </summary>
-                <ul className="text-xs text-red-500 mt-2 space-y-1 list-disc list-inside">
-                  <li>Verify your Access Key ID and Secret Access Key are correct</li>
-                  <li>Check that the selected region matches your bucket's region</li>
-                  <li>Ensure the IAM user has <code className="font-mono">s3:ListAllMyBuckets</code> permission</li>
-                  <li>If using MinIO or a custom endpoint, confirm the endpoint URL is reachable</li>
-                </ul>
-              </details>
-            </>
-          )}
+          <p className="text-red-600 text-sm mt-1">{error}</p>
+          <details className="mt-3">
+            <summary className="text-xs text-red-500 cursor-pointer select-none hover:text-red-700">
+              Troubleshooting tips
+            </summary>
+            <ul className="text-xs text-red-500 mt-2 space-y-1 list-disc list-inside">
+              <li>Verify your Access Key ID and Secret Access Key are correct</li>
+              <li>Check that the selected region matches your account (AWS) or endpoint (S3-compatible)</li>
+              <li>Ensure the IAM user has <code className="font-mono">s3:ListAllMyBuckets</code> permission</li>
+              <li>If using MinIO or a custom endpoint, confirm the endpoint URL is reachable from this machine</li>
+            </ul>
+          </details>
         </div>
       </div>
     </div>
@@ -213,7 +173,7 @@ function formatError(err) {
     msg.includes('Network request failed') ||
     msg.includes('fetch')
   ) {
-    return 'AWS_CORS'
+    return 'Could not reach the app server. Ensure `npm run dev` is running and try again.'
   }
   if (msg.includes('InvalidClientTokenId') || msg.includes('InvalidAccessKeyId')) {
     return 'Invalid Access Key ID. Double-check the key you entered.'

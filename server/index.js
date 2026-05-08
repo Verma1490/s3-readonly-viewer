@@ -27,6 +27,7 @@ dotenv.config({ path: ENV_PATH })
 // Dynamic imports so route modules load after dotenv.config() has run
 const { default: authRouter } = await import('./routes/auth.js')
 const { default: connectionsRouter } = await import('./routes/connections.js')
+const { default: s3Router } = await import('./routes/s3.js')
 
 const app = express()
 const PORT = process.env.PORT || 3001
@@ -34,6 +35,7 @@ const PORT = process.env.PORT || 3001
 app.use(express.json())
 app.use('/api/auth', authRouter)
 app.use('/api/connections', connectionsRouter)
+app.use('/api/s3', s3Router)
 
 // Serve the built Vite app in production (`npm run build && npm start`)
 const distPath = join(ROOT, 'dist')

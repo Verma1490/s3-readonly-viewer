@@ -6,12 +6,15 @@ const DEFAULTS = {
   secretAccessKey: '',
   region: 'us-east-1',
   endpoint: '',
-  buckets: '',
 }
 
 export default function ConnectionForm({ onSave, onCancel, initialConn = null }) {
   const isEditing = !!initialConn?.id
-  const [form, setForm] = useState(() => initialConn ? { ...DEFAULTS, ...initialConn } : DEFAULTS)
+  const [form, setForm] = useState(() => {
+    if (!initialConn) return DEFAULTS
+    const { buckets: _ignored, ...rest } = initialConn
+    return { ...DEFAULTS, ...rest }
+  })
   const [errors, setErrors] = useState({})
   const [showSecret, setShowSecret] = useState(false)
 
@@ -36,7 +39,7 @@ export default function ConnectionForm({ onSave, onCancel, initialConn = null })
       setErrors(errs)
       return
     }
-    onSave({ ...form })
+    onSave({ ...form, buckets: '' })
   }
 
   function handleBackdrop(e) {
@@ -110,26 +113,8 @@ export default function ConnectionForm({ onSave, onCancel, initialConn = null })
             value={form.endpoint}
             onChange={v => set('endpoint', v)}
             placeholder="https://play.min.io"
-            hint="Leave blank for AWS S3. Set for MinIO or other S3-compatible storage."
+            hint="Leave blank for AWS S3. Set for MinIO or other S3-compatible storage. Buckets are listed automatically via ListBuckets."
           />
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Bucket Names
-              <span className="ml-1.5 text-xs font-normal text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded">Required for AWS S3</span>
-            </label>
-            <input
-              type="text"
-              value={form.buckets}
-              onChange={e => set('buckets', e.target.value)}
-              placeholder="my-bucket, logs-bucket, data-bucket"
-              className="w-full px-3 py-2 text-sm font-mono border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            />
-            <p className="text-gray-400 text-xs mt-1">
-              Comma-separated. AWS S3 blocks bucket listing from browsers — list your buckets here to bypass this.
-              Leave blank for MinIO and other stores that support auto-discovery.
-            </p>
-          </div>
 
           <div className="flex justify-end gap-3 pt-2 border-t border-gray-100">
             <button

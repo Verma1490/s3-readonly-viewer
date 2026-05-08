@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { listObjects, downloadObject } from '../lib/s3.js'
 import FilePreview from './FilePreview.jsx'
+import ObjectDetailPanel from './ObjectDetailPanel.jsx'
 
 export default function ObjectViewer({ connection, bucket, path, onNavigate, onBack }) {
   const [items, setItems] = useState([])
@@ -14,6 +15,7 @@ export default function ObjectViewer({ connection, bucket, path, onNavigate, onB
   const [sortBy, setSortBy] = useState('name')
   const [sortDir, setSortDir] = useState('asc')
   const [copied, setCopied] = useState(null)
+  const [selectedFile, setSelectedFile] = useState(null)
 
   const load = useCallback(async (prefix, token = null) => {
     token ? setLoadingMore(true) : (setLoading(true), setItems([]), setNextToken(null))
@@ -34,6 +36,10 @@ export default function ObjectViewer({ connection, bucket, path, onNavigate, onB
   useEffect(() => {
     load(path)
     setFilter('')
+  }, [connection?.id, bucket, path])
+
+  useEffect(() => {
+    setSelectedFile(null)
   }, [connection?.id, bucket, path])
 
   async function handleDownload(key, name) {
@@ -72,7 +78,7 @@ export default function ObjectViewer({ connection, bucket, path, onNavigate, onB
     })
 
   return (
-    <div className="flex-1 flex flex-col bg-gray-50 overflow-hidden">
+    <div className="flex-1 flex flex-col bg-gray-50 min-h-0 overflow-hidden">
       <header className="px-6 py-3 bg-white border-b border-gray-200 flex-shrink-0">
         <Breadcrumb parts={breadcrumbs} onBack={onBack} onNavigate={onNavigate} />
       </header>
@@ -96,63 +102,88 @@ export default function ObjectViewer({ connection, bucket, path, onNavigate, onB
         </span>
       </div>
 
-      <div className="flex-1 overflow-auto p-6">
-        {loading && <Spinner label="Loading…" />}
+      <div
+        className={
+          selectedFile
+            ? 'flex-1 min-h-0 grid grid-rows-[minmax(0,1fr)_minmax(200px,min(45vh,520px))]'
+            : 'flex-1 flex flex-col min-h-0'
+        }
+      >
+        <div className={`min-h-0 overflow-y-auto p-6 ${selectedFile ? '' : 'flex-1'}`}>
+          {loading && <Spinner label="Loading…" />}
 
-        {!loading && error && (
-          <div className="bg-red-50 border border-red-200 rounded-xl p-4 max-w-md">
-            <p className="text-red-700 font-medium text-sm">Failed to load objects</p>
-            <p className="text-red-600 text-sm mt-1">{error}</p>
-          </div>
-        )}
+          {!loading && error && (
+            <div className="bg-red-50 border border-red-200 rounded-xl p-4 max-w-md">
+              <p className="text-red-700 font-medium text-sm">Failed to load objects</p>
+              <p className="text-red-600 text-sm mt-1">{error}</p>
+            </div>
+          )}
 
-        {!loading && !error && visible.length === 0 && (
-          <p className="text-sm text-gray-400">
-            {filter ? 'No items match your filter.' : 'This location is empty.'}
-          </p>
-        )}
+          {!loading && !error && visible.length === 0 && (
+            <p className="text-sm text-gray-400">
+              {filter ? 'No items match your filter.' : 'This location is empty.'}
+            </p>
+          )}
 
-        {!loading && !error && visible.length > 0 && (
-          <div className="bg-white border border-gray-200 rounded-xl overflow-hidden shadow-sm">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="bg-gray-50 border-b border-gray-200">
-                  <SortTh label="Name" field="name" current={sortBy} dir={sortDir} onSort={toggleSort} className="px-4 py-3 text-left" />
-                  <SortTh label="Size" field="size" current={sortBy} dir={sortDir} onSort={toggleSort} className="px-4 py-3 text-right w-28" />
-                  <SortTh label="Modified" field="date" current={sortBy} dir={sortDir} onSort={toggleSort} className="px-4 py-3 text-left w-36" />
-                  <th className="px-4 py-3 w-36" />
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                {visible.map(item =>
-                  item.type === 'folder' ? (
-                    <FolderRow key={item.prefix} item={item} onNavigate={onNavigate} />
-                  ) : (
-                    <FileRow
-                      key={item.key}
-                      item={item}
-                      onPreview={() => setPreviewKey(item.key)}
-                      onDownload={() => handleDownload(item.key, item.name)}
-                      onCopy={() => handleCopy(item.key)}
-                      downloading={downloading === item.key}
-                      copied={copied === item.key}
-                    />
-                  )
-                )}
-              </tbody>
-            </table>
-          </div>
-        )}
+          {!loading && !error && visible.length > 0 && (
+            <div className="bg-white border border-gray-200 rounded-xl overflow-hidden shadow-sm">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="bg-gray-50 border-b border-gray-200">
+                    <SortTh label="Name" field="name" current={sortBy} dir={sortDir} onSort={toggleSort} className="px-4 py-3 text-left" />
+                    <SortTh label="Size" field="size" current={sortBy} dir={sortDir} onSort={toggleSort} className="px-4 py-3 text-right w-28" />
+                    <SortTh label="Modified" field="date" current={sortBy} dir={sortDir} onSort={toggleSort} className="px-4 py-3 text-left w-36" />
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {visible.map(item => (
+                    item.type === 'folder' ? (
+                      <FolderRow key={item.prefix} item={item} onNavigate={onNavigate} />
+                    ) : (
+                      <FileRow
+                        key={item.key}
+                        item={item}
+                        selected={selectedFile?.key === item.key}
+                        onSelect={() => setSelectedFile({ key: item.key, name: item.name })}
+                      />
+                    )
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
 
-        {nextToken && !loading && (
-          <div className="mt-4 flex justify-center">
-            <button
-              onClick={() => load(path, nextToken)}
-              disabled={loadingMore}
-              className="px-5 py-2 text-sm text-blue-600 border border-blue-300 rounded-lg hover:bg-blue-50 disabled:opacity-50 transition-colors"
-            >
-              {loadingMore ? 'Loading…' : 'Load more'}
-            </button>
+          {nextToken && !loading && (
+            <div className="mt-4 flex justify-center">
+              <button
+                onClick={() => load(path, nextToken)}
+                disabled={loadingMore}
+                className="px-5 py-2 text-sm text-blue-600 border border-blue-300 rounded-lg hover:bg-blue-50 disabled:opacity-50 transition-colors"
+              >
+                {loadingMore ? 'Loading…' : 'Load more'}
+              </button>
+            </div>
+          )}
+        </div>
+
+        {selectedFile && (
+          <div className="min-h-0 flex flex-col overflow-hidden border-t border-gray-200">
+            <ObjectDetailPanel
+              connection={connection}
+              bucket={bucket}
+              fileKey={selectedFile.key}
+              fileName={selectedFile.name}
+              onClose={() => setSelectedFile(null)}
+              onDownload={() => handleDownload(selectedFile.key, selectedFile.name)}
+              onCopyKey={() => handleCopy(selectedFile.key)}
+              copied={copied === selectedFile.key}
+              downloading={downloading === selectedFile.key}
+              onPopOutPreview={
+                isPreviewable(selectedFile.name)
+                  ? () => setPreviewKey(selectedFile.key)
+                  : undefined
+              }
+            />
           </div>
         )}
       </div>
@@ -237,15 +268,18 @@ function FolderRow({ item, onNavigate }) {
       </td>
       <td className="px-4 py-2.5 text-right text-gray-300 text-xs">—</td>
       <td className="px-4 py-2.5 text-gray-300 text-xs">—</td>
-      <td className="px-4 py-2.5" />
     </tr>
   )
 }
 
-function FileRow({ item, onPreview, onDownload, onCopy, downloading, copied }) {
-  const previewable = isPreviewable(item.name)
+function FileRow({ item, selected, onSelect }) {
   return (
-    <tr className="hover:bg-gray-50 transition-colors group">
+    <tr
+      className={`cursor-pointer transition-colors group ${
+        selected ? 'bg-blue-50 ring-1 ring-inset ring-blue-200/80' : 'hover:bg-gray-50'
+      }`}
+      onClick={onSelect}
+    >
       <td className="px-4 py-2.5">
         <div className="flex items-center gap-2 min-w-0">
           <span className="flex-shrink-0 text-sm">{fileIcon(item.name)}</span>
@@ -271,32 +305,6 @@ function FileRow({ item, onPreview, onDownload, onCopy, downloading, copied }) {
               year: 'numeric', month: 'short', day: 'numeric',
             })
           : '—'}
-      </td>
-      <td className="px-4 py-2.5">
-        <div className="flex items-center gap-2 justify-end opacity-0 group-hover:opacity-100 transition-opacity">
-          <button
-            onClick={onCopy}
-            className="text-xs text-gray-400 hover:text-gray-600"
-            title="Copy S3 key"
-          >
-            {copied ? '✓' : 'Copy key'}
-          </button>
-          {previewable && (
-            <button
-              onClick={onPreview}
-              className="text-xs text-blue-500 hover:text-blue-700"
-            >
-              Preview
-            </button>
-          )}
-          <button
-            onClick={onDownload}
-            disabled={downloading}
-            className="text-xs text-gray-500 hover:text-gray-800 disabled:opacity-40"
-          >
-            {downloading ? '…' : 'Download'}
-          </button>
-        </div>
       </td>
     </tr>
   )
